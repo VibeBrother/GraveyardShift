@@ -14,7 +14,7 @@ while ((match = scriptTag.exec(html)) !== null) {
 
   checked += 1;
   try {
-    new vm.Script(source, { filename: \`${file} (inline script ${checked})\` });
+    new vm.Script(source, { filename: file + " (inline script " + checked + ")" });
   } catch (error) {
     console.error(error.message);
     process.exitCode = 1;
@@ -25,5 +25,5 @@ if (checked === 0) {
   console.error("No inline JavaScript blocks were found.");
   process.exitCode = 1;
 } else if (process.exitCode !== 1) {
-  console.log(\`Syntax OK: checked ${checked} inline JavaScript block(s).\`);
+  console.log("Syntax OK: checked " + checked + " inline JavaScript block(s).");
 }
