@@ -38,6 +38,7 @@ try {
   assert.ok(serverReady, "The local web server did not start.");
 
   browser = await chromium.launch({
+    executablePath: process.env.BRAVE_PATH || "/usr/bin/brave-browser",
     headless: true,
     args: [
       "--no-sandbox",
