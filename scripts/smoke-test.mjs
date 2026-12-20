@@ -5,7 +5,7 @@ import { chromium } from "playwright";
 
 const host = "127.0.0.1";
 const port = 4173;
-const gameUrl = `http://${host}:${port}/GraveyardShift_Game.html`;
+const gameUrl = `http://${host}:${port}/GraveyardShift_Game.html?e2e=1`;
 const server = spawn(
   "python3",
   ["-m", "http.server", String(port), "--bind", host],
@@ -71,6 +71,7 @@ try {
   await page.waitForFunction(
     () =>
       typeof window.THREE !== "undefined" &&
+      typeof window.__graveyardE2E !== "undefined" &&
       Array.from(document.querySelectorAll("body > canvas")).some(
         (canvas) => canvas.id !== "menuStoreCanvas",
       ),
@@ -102,88 +103,67 @@ try {
   assert.equal(await page.locator("#menu").isVisible(), true);
   assert.equal(await page.locator("#play").isVisible(), true);
 
-  // Start a real run and verify the core round/player state.
+  // Start a real run and verify the first wave initializes.
   await page.setViewportSize({ width: 1365, height: 900 });
   await page.locator("#play").click();
   await page.waitForFunction(
-    () =>
-      typeof playing !== "undefined" &&
-      playing === true &&
-      typeof round !== "undefined" &&
-      round === 1 &&
-      typeof P !== "undefined" &&
-      P.hp > 0,
+    () => {
+      const state = window.__graveyardE2E?.getState();
+      return state?.playing === true && state.round === 1 && state.health > 0;
+    },
     null,
     { timeout: 15_000 },
   );
 
-  const initialGameState = await page.evaluate(() => ({
-    round,
-    health: P.hp,
-    points: P.points,
-    ammo: current().clip,
-    queuedZombies: toSpawn,
-  }));
+  const initialState = await page.evaluate(() =>
+    window.__graveyardE2E.getState(),
+  );
 
-  assert.equal(initialGameState.round, 1, "A new run should start at round 1.");
-  assert.ok(initialGameState.health > 0, "The player should start alive.");
-  assert.ok(initialGameState.points >= 0, "Starting points should be initialized.");
-  assert.ok(initialGameState.ammo > 0, "The starting weapon should have ammunition.");
-  assert.ok(initialGameState.queuedZombies > 0, "The first wave should be queued.");
+  assert.equal(initialState.round, 1, "A new run should start at round 1.");
+  assert.ok(initialState.health > 0, "The player should start alive.");
+  assert.ok(initialState.points >= 0, "Starting points should be initialized.");
+  assert.ok(initialState.ammo > 0, "The starting weapon should have ammunition.");
+  assert.ok(initialState.queuedZombies > 0, "The first wave should be queued.");
 
-  // Allow the opening break timer to finish and confirm a zombie actually spawns.
+  // Wait for the opening break timer to finish and a live zombie to spawn.
   await page.waitForFunction(
-    () => typeof zombies !== "undefined" && zombies.some((zombie) => zombie.hp > 0),
+    () => window.__graveyardE2E.getState().zombieCount > 0,
     null,
     { timeout: 25_000 },
   );
 
-  // Exercise the production damage/kill path deterministically against a live zombie.
-  const damageAndScore = await page.evaluate(() => {
-    const victim = zombies.find((zombie) => zombie.hp > 0);
-    if (!victim) throw new Error("No live zombie was available for the damage test.");
-
-    const startingHealth = victim.hp;
-    const startingPoints = P.points;
-    const startingKills = P.kills;
-
-    damage(victim, 1, false);
-    const healthAfterHit = victim.hp;
-    damage(victim, victim.hp + 1, false);
-
-    return {
-      startingHealth,
-      healthAfterHit,
-      startingPoints,
-      pointsAfterKill: P.points,
-      startingKills,
-      killsAfter: P.kills,
-      zombieRemoved: !zombies.includes(victim),
-    };
-  });
-
-  assert.ok(
-    damageAndScore.healthAfterHit < damageAndScore.startingHealth,
-    "A damage event should reduce zombie health.",
+  const hit = await page.evaluate(() =>
+    window.__graveyardE2E.damageFirstZombie(1),
   );
+  assert.ok(hit, "A live zombie should be available to damage.");
+  assert.ok(hit.after < hit.before, "A damage event should reduce zombie health.");
+  assert.ok(hit.after > 0, "A small hit should leave the zombie alive.");
+
+  const kill = await page.evaluate(() =>
+    window.__graveyardE2E.finishFirstZombie(),
+  );
+  assert.ok(kill, "A live zombie should be available to finish.");
   assert.ok(
-    damageAndScore.pointsAfterKill > damageAndScore.startingPoints,
+    kill.pointsAfter > kill.pointsBefore,
     "Killing a zombie should award points.",
   );
   assert.equal(
-    damageAndScore.killsAfter,
-    damageAndScore.startingKills + 1,
-    "Killing a zombie should increment the player's kill count.",
+    kill.killsAfter,
+    kill.killsBefore + 1,
+    "Killing a zombie should increment the kill count.",
   );
-  assert.equal(damageAndScore.zombieRemoved, true, "A killed zombie should leave the active wave.");
+  assert.equal(kill.removed, true, "A killed zombie should leave the active wave.");
 
-  // Exercise the normal mouse firing input and verify it consumes ammunition.
-  const ammoBeforeShot = await page.evaluate(() => current().clip);
+  // Verify the normal mouse firing input consumes ammunition.
+  const ammoBeforeShot = await page.evaluate(() =>
+    window.__graveyardE2E.getState().ammo,
+  );
   await page.mouse.move(680, 450);
   await page.mouse.down();
   try {
     await page.waitForFunction(
-      (previousAmmo) => current().clip < previousAmmo,
+      (previousAmmo) =>
+        window.__graveyardE2E.getState().ammo < previousAmmo,
       ammoBeforeShot,
       { timeout: 5_000 },
     );
@@ -198,7 +178,7 @@ try {
   );
 
   console.log(
-    "Gameplay browser test passed: the game loaded on desktop/mobile sizes, started round 1, spawned a zombie, reduced zombie health, awarded kill points, and consumed ammo when firing without uncaught JavaScript errors.",
+    "Gameplay browser test passed: game loaded on desktop/mobile sizes, round 1 started, a zombie spawned, damage reduced its health, a kill awarded points, and mouse firing consumed ammo without uncaught JavaScript errors.",
   );
 } finally {
   if (browser) {
