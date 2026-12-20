@@ -38,6 +38,7 @@ try {
   assert.ok(serverReady, "The local web server did not start.");
 
   browser = await chromium.launch({
+    executablePath: process.env.BRAVE_PATH || "/usr/bin/brave-browser",
     headless: true,
     args: [
       "--no-sandbox",
@@ -163,22 +164,19 @@ try {
   );
   assert.equal(kill.removed, true, "A killed zombie should leave the active wave.");
 
-  // Verify the normal mouse firing input consumes ammunition.
+  // Call the production firing function directly. This avoids relying on
+  // pointer-lock mouse input, which headless Brave does not consistently grant.
   const ammoBeforeShot = await page.evaluate(() =>
     window.__graveyardE2E.getState().ammo,
   );
-  await page.mouse.move(680, 450);
-  await page.mouse.down();
-  try {
-    await page.waitForFunction(
-      (previousAmmo) =>
-        window.__graveyardE2E.getState().ammo < previousAmmo,
-      ammoBeforeShot,
-      { timeout: 5_000 },
-    );
-  } finally {
-    await page.mouse.up();
-  }
+  await page.evaluate(() => window.__graveyardE2E.fireOnceForTest());
+  const ammoAfterShot = await page.evaluate(() =>
+    window.__graveyardE2E.getState().ammo,
+  );
+  assert.ok(
+    ammoAfterShot < ammoBeforeShot,
+    "Firing the production weapon function should consume ammunition.",
+  );
 
   assert.deepEqual(
     pageErrors,

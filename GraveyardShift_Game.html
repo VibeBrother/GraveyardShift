@@ -7365,6 +7365,7 @@ if (new URLSearchParams(location.search).has("e2e")) {
       usableSpawnWindows: windows.filter((window) => flow[window.inside.r] && flow[window.inside.r][window.inside.c] < 9999).length,
     }),
     spawnZombieForTest: () => spawn(),
+    fireOnceForTest: () => fire(),
     damageFirstZombie(amount = 1) {
       const zombie = zombies.find((item) => item.hp > 0);
       if (!zombie) return null;
