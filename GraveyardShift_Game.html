@@ -1320,6 +1320,58 @@ button.secondary{background:rgba(6,18,11,.9);color:#c5e9d3;border:1px solid rgba
 .donut-call-caption{border-color:var(--g-line-strong)!important;color:#d9ffe8!important}
 .donut-call-icon{color:var(--g-bright)!important}
 </style>
+<style id="ui-organize-v20">
+/* ===== 1. Remove the full-width black bar: the center prompt only exists while it has text ===== */
+#prompt,#prompt2{left:50%!important;right:auto!important;transform:translateX(-50%)!important;width:max-content;max-width:min(92vw,720px)}
+#prompt:empty,#prompt2:empty{display:none!important}
+#prompt{padding:7px 16px!important}
+
+/* ===== 2. Organized two-column main menu ===== */
+.menu-col{display:contents}
+@media(min-width:900px){
+  #menu[data-mode="main"] .menu-panel{display:grid!important;grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);column-gap:30px;align-items:start;
+    width:min(1060px,calc(100vw - 36px))!important;max-width:1060px!important}
+  #menu[data-mode="main"] .menu-col{display:block;min-width:0}
+  #menu[data-mode="main"] .menu-col-right{padding-left:28px;border-left:1px solid var(--g-line)}
+  #menu[data-mode="main"] .progress-panel-grid{grid-template-columns:1fr}
+  #menu[data-mode="main"] #info{max-width:none!important}
+}
+/* Right column: scores, missions, gun color, guide - evenly spaced, same card style */
+#menu[data-mode="main"] .menu-col-right>*{margin-top:0!important;margin-bottom:14px!important}
+#menu[data-mode="main"] .menu-col-right>*:last-child{margin-bottom:0!important}
+#menu[data-mode="main"] .menu-col-right .progress-panel{margin:0 0 14px!important}
+#menu[data-mode="main"] #arcadeScorePanel{margin:0 0 14px!important}
+#menu[data-mode="main"] #careerKillsMenu{display:none}
+#menu[data-mode="main"] .menu-col-right{display:flex;flex-direction:column}
+@media(max-width:899px){#menu[data-mode="main"] .menu-col-right>*{margin-top:14px!important}}
+
+/* ===== 3. Simple gun color tool ===== */
+#skinShowcase,.skin-showcase,#menu[data-mode="main"] .skin-showcase{
+  margin:0!important;padding:12px 14px 14px!important;border:1px solid var(--g-line)!important;border-top:2px solid var(--g-main)!important;
+  border-radius:12px;background:linear-gradient(145deg,rgba(46,226,122,.06),rgba(0,0,0,.25))}
+.skin-showcase .skin-heading{margin-bottom:10px!important}
+.gun-color-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.gun-swatches{display:flex;gap:8px;flex-wrap:wrap;flex:1 1 auto}
+button.gun-swatch{width:26px!important;height:26px!important;min-width:0!important;min-height:0!important;padding:0!important;border-radius:50%!important;
+  background:var(--sw)!important;border:2px solid rgba(255,255,255,.16)!important;box-shadow:none!important;transition:transform .12s,box-shadow .12s!important;clip-path:none!important}
+button.gun-swatch:hover{transform:scale(1.15)!important;filter:none!important}
+button.gun-swatch.selected{border-color:#fff!important;box-shadow:0 0 0 2px var(--g-main),0 0 14px rgba(46,226,122,.6)!important}
+button.gun-swatch:focus-visible{outline:2px solid var(--g-bright);outline-offset:2px}
+#gunSkinColor{width:46px!important;height:30px!important;padding:2px!important;border-radius:6px!important;cursor:pointer}
+#resetGunSkin{min-height:0!important;padding:7px 12px!important;font-size:10px!important;letter-spacing:1.5px!important}
+
+/* ===== 4. Tidy rhythm for the left column ===== */
+#menu[data-mode="main"] .menu-col-left .menu-rule{margin:12px 0!important}
+#menu[data-mode="main"] .menu-col-left .menu-actions{margin-top:14px!important}
+#menu[data-mode="main"] .menu-col-left #bestScore{margin-top:14px!important;font-size:10px!important;letter-spacing:1.5px!important;line-height:1.5}
+
+#menu[data-mode="main"] .progress-panel-heading:before,#menu[data-mode="main"] .menu-settings-head:before{display:none!important}
+#menu[data-mode="main"] .progress-panel-heading,#menu[data-mode="main"] .menu-settings-head{justify-content:space-between;align-items:baseline}
+#menu[data-mode="main"] .mission-row{padding:6px 9px!important;margin:5px 0!important}
+#menu[data-mode="main"] .progress-card{padding:9px 10px!important}
+#menu[data-mode="main"] .menu-col-left>.skin-showcase{margin-top:14px!important}
+#menu[data-mode="main"] .menu-col-left>.field-guide{margin-top:12px!important}
+</style>
 </head>
 <body>
 <div id="bootScreen" role="status" aria-label="Loading Graveyard Shift">
@@ -1581,7 +1633,7 @@ button.secondary{background:rgba(6,18,11,.9);color:#c5e9d3;border:1px solid rgba
 <div id="menu">
   <nav class="bo-topbar" aria-label="Main menu navigation"><button type="button" class="menu-nav-link" data-menu-target="gameModeConfig">OPERATIONS</button><button type="button" class="menu-nav-link" data-menu-target="skinShowcase">ARSENAL</button><button type="button" class="menu-nav-link" data-menu-target="progressPanel">MISSIONS / STATS</button><button type="button" class="menu-nav-link" data-menu-target="fieldGuide">FIELD GUIDE</button><button type="button" class="menu-nav-link" data-menu-target="menuSettingsPanel">SETTINGS</button><span class="sp"></span><span class="menu-live"><i>●</i> MARKET 13 · LIVE</span></nav>
   <div class="bo-sidetag"><strong>ROUND-BASED SURVIVAL</strong>NIGHT SHIFT PROTOCOL // 1–2 OPERATORS</div>
-  <div class="menu-panel">
+  <div class="menu-panel"><div class="menu-col menu-col-left">
     <div class="eyebrow" id="menuKicker">MARKET 13 · AFTER-HOURS INCIDENT</div>
     <h1 id="title">GRAVEYARD <span>SHIFT</span></h1>
     <p id="info">The market has gone dark. Restore the power, secure the aisles, keep the shutters repaired, and survive the night shift.</p>
@@ -1655,17 +1707,12 @@ button.secondary{background:rgba(6,18,11,.9);color:#c5e9d3;border:1px solid rgba
     </div></div>
     <div class="menu-actions"><button id="play">Start Shift</button><button id="settingsToggle" class="secondary" aria-expanded="false" aria-controls="menuSettingsPanel">Settings</button><button id="mainMenu" class="secondary" style="display:none">Return to Main Menu</button></div>
     <div id="bestScore">BEST SURVIVAL: —</div>
-    <section id="arcadeScorePanel" aria-label="Arcade score records">
-      <div class="arcade-score-cell"><span>LAST ARCADE SCORE</span><strong id="arcadeCurrentScore">0</strong></div>
-      <div class="arcade-score-cell"><span>ALL-TIME TOP SCORE</span><strong id="arcadeTopScore">0</strong></div>
-      <div id="arcadeRecordMessage" hidden>★ NEW ARCADE RECORD ★</div>
-      <div id="careerKillsMenu">CAREER ZOMBIE KILLS · 0</div>
-    </section>
-    <section id="progressPanel" class="progress-panel" aria-label="Missions, secrets and career statistics">
-      <div class="progress-panel-heading"><span>FIELD INTEL</span><span>PROGRESS SAVES AUTOMATICALLY</span></div>
-      <div class="progress-panel-grid">
-        <div class="progress-card"><h3>ACTIVE OPERATIONS</h3><div id="missionMenuList"></div></div>
-        <div class="progress-card"><h3>CAREER STATISTICS</h3><div id="careerStatsGrid"></div><div id="secretProgressLabel"></div></div>
+        <section class="skin-showcase" id="skinShowcase" aria-label="Gun color">
+      <div class="skin-heading"><span>GUN COLOR</span><span id="weaponColorValue">#59615A</span></div>
+      <div class="gun-color-row">
+        <div class="gun-swatches" role="group" aria-label="Preset gun colors"><button type="button" class="gun-swatch" data-color="#59615a" style="--sw:#59615a" title="Steel" aria-label="Steel gun color"></button><button type="button" class="gun-swatch" data-color="#1c1f1d" style="--sw:#1c1f1d" title="Black" aria-label="Black gun color"></button><button type="button" class="gun-swatch" data-color="#2ee27a" style="--sw:#2ee27a" title="Green" aria-label="Green gun color"></button><button type="button" class="gun-swatch" data-color="#6b7a3a" style="--sw:#6b7a3a" title="Olive" aria-label="Olive gun color"></button><button type="button" class="gun-swatch" data-color="#b59a6a" style="--sw:#b59a6a" title="Desert" aria-label="Desert gun color"></button><button type="button" class="gun-swatch" data-color="#3a6ea5" style="--sw:#3a6ea5" title="Blue" aria-label="Blue gun color"></button><button type="button" class="gun-swatch" data-color="#b23a3a" style="--sw:#b23a3a" title="Red" aria-label="Red gun color"></button><button type="button" class="gun-swatch" data-color="#e6e6e0" style="--sw:#e6e6e0" title="White" aria-label="White gun color"></button></div>
+        <input id="gunSkinColor" type="color" value="#59615a" aria-label="Custom gun color" title="Custom color">
+        <button type="button" class="secondary small" id="resetGunSkin">Reset</button>
       </div>
     </section>
     <details id="fieldGuide" class="field-guide"><summary>FIELD GUIDE <span>CONTROLS · PERKS</span></summary><div class="field-guide-body">
@@ -1690,17 +1737,21 @@ Survival / Arcade cheats: press \ three times to toggle unlimited ammo; press Ba
       <button type="button" class="perk-chip" data-perk="perception" aria-controls="perkInfo" aria-pressed="false">GRAVE SIGHT</button>
     </div>
 </div></details>
-    <section class="skin-showcase" id="skinShowcase" aria-label="Universal weapon color customization">
-      <div class="skin-heading"><span>WEAPON COLOR LAB</span><span id="weaponColorValue">#59615A</span></div>
-      <div class="weapon-color-controls">
-        <canvas id="weaponColorPreview" class="skin-preview" width="360" height="84" aria-label="Live gun color preview"></canvas>
-        <label class="setting" for="gunSkinColor">CUSTOM GUN COLOR
-          <input id="gunSkinColor" type="color" value="#59615a" aria-label="Choose a custom color for all guns">
-        </label>
-        <button type="button" class="secondary small" id="resetGunSkin">RESET COLOR</button>
-      </div>
-      <p class="weapon-color-note">Your selected finish applies to every weapon and every game mode, and is saved automatically.</p>
+</div><div class="menu-col menu-col-right">
+    <section id="arcadeScorePanel" aria-label="Arcade score records">
+      <div class="arcade-score-cell"><span>LAST ARCADE SCORE</span><strong id="arcadeCurrentScore">0</strong></div>
+      <div class="arcade-score-cell"><span>ALL-TIME TOP SCORE</span><strong id="arcadeTopScore">0</strong></div>
+      <div id="arcadeRecordMessage" hidden>★ NEW ARCADE RECORD ★</div>
+      <div id="careerKillsMenu">CAREER ZOMBIE KILLS · 0</div>
     </section>
+    <section id="progressPanel" class="progress-panel" aria-label="Missions, secrets and career statistics">
+      <div class="progress-panel-heading"><span>FIELD INTEL</span><span>PROGRESS SAVES AUTOMATICALLY</span></div>
+      <div class="progress-panel-grid">
+        <div class="progress-card"><h3>ACTIVE OPERATIONS</h3><div id="missionMenuList"></div></div>
+        <div class="progress-card"><h3>CAREER STATISTICS</h3><div id="careerStatsGrid"></div><div id="secretProgressLabel"></div></div>
+      </div>
+    </section>
+  </div>
   </div>
 </div>
 <!-- Three.js r128 is MIT-licensed. For offline play, place the matching three.min.js file beside this HTML. -->
@@ -2483,6 +2534,7 @@ for (let r = 0; r < ROWS; r++) {
 const OUTDOOR_PORTAL = { c:28, r:4, x:56, z:8, cost:750 };
 const SPAWN_EXIT_PORTAL = { c:3, r:22, x:6, z:44, cost:500 };
 let outdoorGateProgress=0,outdoorGateTarget=0,outdoorGatePivot=null;
+let spawnExitPaid=false,outdoorGatePaid=false; // a paid exit stays unlocked: reopening is free
 let spawnExitProgress=0,spawnExitTarget=0,spawnExitPivot=null;
 const rideableVehicles=[];
 function outdoorEnabled(){ return true; }
@@ -3256,6 +3308,7 @@ function reset() {
   zombies = []; corpses = []; bits = []; drops = []; grenadePickups = []; nades = []; orbs = []; decals = [];
   grid = base.map(r => [...r]);
   doors.forEach(d => d.meshes.forEach(m => m.visible = true));
+  outdoorGatePaid=false;spawnExitPaid=false;
   outdoorGateProgress=0;outdoorGateTarget=0;if(outdoorGatePivot)outdoorGatePivot.rotation.y=0;
   spawnExitProgress=0;spawnExitTarget=0;if(spawnExitPivot)spawnExitPivot.rotation.y=0;
   rideableVehicles.forEach(v=>{
@@ -4680,8 +4733,8 @@ function describe(n) {
     if(activeGameMode==='arcade')return 'Press E: open FREE Surprise Box';
     return P.surpriseKeys>0?`Press E: unlock Surprise Box · ${P.surpriseKeys} KEY${P.surpriseKeys===1?'':'S'}`:'Requires a Surprise Key · 30-kill streak';
   }
-  if(n.spawnExit)return spawnExitTarget>.5||spawnExitProgress>.5?'Press E: close town exit':'Press E: open town exit ($500)';
-  if(n.outdoorGate)return outdoorGateTarget>.5||outdoorGateProgress>.5?'Press E: close cemetery gate':`Press E: open cemetery gate ($${OUTDOOR_PORTAL.cost})`;
+  if(n.spawnExit)return spawnExitTarget>.5||spawnExitProgress>.5?'Press E: close town exit':(spawnExitPaid?'Press E: open town exit':'Press E: open town exit ($500)');
+  if(n.outdoorGate)return outdoorGateTarget>.5||outdoorGateProgress>.5?'Press E: close cemetery gate':(outdoorGatePaid?'Press E: open cemetery gate':`Press E: open cemetery gate ($${OUTDOOR_PORTAL.cost})`);
   if(n.vehicle)return n.riding?`Press E or SPACE: hop out · C crouch · Z prone`:`Press E: ride ${n.vehicle.name}`;
   if (n.door) return `Press E: open gate (${n.door.cost})`;
   if (n.win) return 'Hold E: repair boards · WATCH FOR ZOMBIES';
@@ -4746,17 +4799,17 @@ function use() {
     const opening=spawnExitTarget<.5;
     const nearbyPlayer=Math.hypot(SPAWN_EXIT_PORTAL.x-P.x,SPAWN_EXIT_PORTAL.z-P.z)<1.55;
     if(!opening&&nearbyPlayer){banner('STEP CLEAR OF DOORWAY');tone(160,120,.10,.08,'square');return;}
-    if(opening&&!spend(SPAWN_EXIT_PORTAL.cost))return;
+    let charged=false;if(opening&&!spawnExitPaid){if(!spend(SPAWN_EXIT_PORTAL.cost))return;spawnExitPaid=true;charged=true;}
     spawnExitTarget=opening?1:0;flowKey='';flowKey2='';
-    banner(opening?'TOWN EXIT OPENING · $500':'TOWN EXIT CLOSING');tone(320,520,.16,.12,'triangle');return;
+    banner(opening?(charged?'TOWN EXIT OPENING · $500':'TOWN EXIT OPENING'):'TOWN EXIT CLOSING');tone(320,520,.16,.12,'triangle');return;
   }
   if(n.outdoorGate){
     const opening=outdoorGateTarget<.5;
     const nearbyPlayer=Math.hypot(OUTDOOR_PORTAL.x-P.x,OUTDOOR_PORTAL.z-P.z)<1.5;
     if(!opening&&nearbyPlayer){banner('STEP CLEAR OF GATE');tone(160,120,.10,.08,'square');return;}
-    if(opening&&!spend(OUTDOOR_PORTAL.cost))return;
+    let charged=false;if(opening&&!outdoorGatePaid){if(!spend(OUTDOOR_PORTAL.cost))return;outdoorGatePaid=true;charged=true;}
     outdoorGateTarget=opening?1:0;flowKey='';flowKey2='';
-    banner(opening?`CEMETERY GATE OPENING · $${OUTDOOR_PORTAL.cost}`:'CEMETERY GATE CLOSING');tone(320,520,.16,.12,'triangle');return;
+    banner(opening?(charged?`CEMETERY GATE OPENING · $${OUTDOOR_PORTAL.cost}`:'CEMETERY GATE OPENING'):'CEMETERY GATE CLOSING');tone(320,520,.16,.12,'triangle');return;
   }
   if(n.vehicle){toggleVehicle(n.vehicle);return;}
   if(n.surpriseBox){
@@ -7269,5 +7322,13 @@ scheduleGameFrame();
 } // End THREE availability guard.
 </script>
 <!-- Enhanced v13: menu-only zombie theme, buffered bunny-hops, aligned ADS, and progressive Arcade bosses. -->
+<script>
+(()=>{const input=document.getElementById('gunSkinColor'),reset=document.getElementById('resetGunSkin');if(!input)return;
+const sw=[...document.querySelectorAll('.gun-swatch')];
+const mark=()=>{const v=(input.value||'').toLowerCase();sw.forEach(b=>b.classList.toggle('selected',b.dataset.color===v));};
+sw.forEach(b=>b.addEventListener('click',()=>{input.value=b.dataset.color;input.dispatchEvent(new Event('input',{bubbles:true}));mark();}));
+input.addEventListener('input',mark);if(reset)reset.addEventListener('click',()=>setTimeout(mark,0));
+mark();setTimeout(mark,0);})();
+</script>
 </body>
 </html>
