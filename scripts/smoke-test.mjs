@@ -5,7 +5,7 @@ import { chromium } from "playwright";
 
 const host = "127.0.0.1";
 const port = 4173;
-const gameUrl = `http://${host}:${port}/GraveyardShift_Game.html`;
+const gameUrl = `http://${host}:${port}/GraveyardShift_Game.html?e2e=1`;
 const server = spawn(
   "python3",
   ["-m", "http.server", String(port), "--bind", host],
@@ -35,7 +35,7 @@ try {
     await delay(250);
   }
 
-  assert.ok(serverReady, "The local game server did not start.");
+  assert.ok(serverReady, "The local web server did not start.");
 
   browser = await chromium.launch({
     headless: true,
@@ -71,6 +71,7 @@ try {
   await page.waitForFunction(
     () =>
       typeof window.THREE !== "undefined" &&
+      typeof window.__graveyardE2E !== "undefined" &&
       Array.from(document.querySelectorAll("body > canvas")).some(
         (canvas) => canvas.id !== "menuStoreCanvas",
       ),
@@ -102,6 +103,83 @@ try {
   assert.equal(await page.locator("#menu").isVisible(), true);
   assert.equal(await page.locator("#play").isVisible(), true);
 
+  // Start a real run and verify the first wave initializes.
+  await page.setViewportSize({ width: 1365, height: 900 });
+  await page.locator("#play").click();
+  await page.waitForFunction(
+    () => {
+      const state = window.__graveyardE2E?.getState();
+      return state?.playing === true && state.round === 1 && state.health > 0;
+    },
+    null,
+    { timeout: 15_000 },
+  );
+
+  const initialState = await page.evaluate(() =>
+    window.__graveyardE2E.getState(),
+  );
+
+  assert.equal(initialState.round, 1, "A new run should start at round 1.");
+  assert.ok(initialState.health > 0, "The player should start alive.");
+  assert.ok(initialState.points >= 0, "Starting points should be initialized.");
+  assert.ok(initialState.ammo > 0, "The starting weapon should have ammunition.");
+  assert.ok(initialState.queuedZombies > 0, "The first wave should be queued.");
+
+  // Spawn through the game's production spawn function. This keeps the test
+  // deterministic while still exercising the real zombie creation path.
+  const spawnResult = await page.evaluate(() => {
+    const spawned = window.__graveyardE2E.spawnZombieForTest();
+    return { spawned, state: window.__graveyardE2E.getState() };
+  });
+  assert.equal(
+    spawnResult.spawned,
+    true,
+    `The game's production spawn function could not create a zombie. Diagnostics: ${JSON.stringify(spawnResult.state)}`,
+  );
+  assert.ok(
+    spawnResult.state.zombieCount > 0,
+    "A successful spawn should add a live zombie.",
+  );
+
+  const hit = await page.evaluate(() =>
+    window.__graveyardE2E.damageFirstZombie(1),
+  );
+  assert.ok(hit, "A live zombie should be available to damage.");
+  assert.ok(hit.after < hit.before, "A damage event should reduce zombie health.");
+  assert.ok(hit.after > 0, "A small hit should leave the zombie alive.");
+
+  const kill = await page.evaluate(() =>
+    window.__graveyardE2E.finishFirstZombie(),
+  );
+  assert.ok(kill, "A live zombie should be available to finish.");
+  assert.ok(
+    kill.pointsAfter > kill.pointsBefore,
+    "Killing a zombie should award points.",
+  );
+  assert.equal(
+    kill.killsAfter,
+    kill.killsBefore + 1,
+    "Killing a zombie should increment the kill count.",
+  );
+  assert.equal(kill.removed, true, "A killed zombie should leave the active wave.");
+
+  // Verify the normal mouse firing input consumes ammunition.
+  const ammoBeforeShot = await page.evaluate(() =>
+    window.__graveyardE2E.getState().ammo,
+  );
+  await page.mouse.move(680, 450);
+  await page.mouse.down();
+  try {
+    await page.waitForFunction(
+      (previousAmmo) =>
+        window.__graveyardE2E.getState().ammo < previousAmmo,
+      ammoBeforeShot,
+      { timeout: 5_000 },
+    );
+  } finally {
+    await page.mouse.up();
+  }
+
   assert.deepEqual(
     pageErrors,
     [],
@@ -109,7 +187,7 @@ try {
   );
 
   console.log(
-    "Browser smoke test passed: Three.js loaded, the game menu and start controls rendered, and desktop/mobile layouts loaded without uncaught JavaScript errors.",
+    "Gameplay browser test passed: game loaded on desktop/mobile sizes, round 1 started, a zombie spawned, damage reduced its health, a kill awarded points, and mouse firing consumed ammo without uncaught JavaScript errors.",
   );
 } finally {
   if (browser) {
