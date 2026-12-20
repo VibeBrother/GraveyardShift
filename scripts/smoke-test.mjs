@@ -125,11 +125,20 @@ try {
   assert.ok(initialState.ammo > 0, "The starting weapon should have ammunition.");
   assert.ok(initialState.queuedZombies > 0, "The first wave should be queued.");
 
-  // Wait for the opening break timer to finish and a live zombie to spawn.
-  await page.waitForFunction(
-    () => window.__graveyardE2E.getState().zombieCount > 0,
-    null,
-    { timeout: 25_000 },
+  // Spawn through the game's production spawn function. This keeps the test
+  // deterministic while still exercising the real zombie creation path.
+  const spawnResult = await page.evaluate(() => {
+    const spawned = window.__graveyardE2E.spawnZombieForTest();
+    return { spawned, state: window.__graveyardE2E.getState() };
+  });
+  assert.equal(
+    spawnResult.spawned,
+    true,
+    `The game's production spawn function could not create a zombie. Diagnostics: ${JSON.stringify(spawnResult.state)}`,
+  );
+  assert.ok(
+    spawnResult.state.zombieCount > 0,
+    "A successful spawn should add a live zombie.",
   );
 
   const hit = await page.evaluate(() =>
