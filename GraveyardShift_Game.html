@@ -3992,7 +3992,7 @@ function kill(z, options = {}) {
   careerStats.highestRound=Math.max(careerStats.highestRound||0,round||0);saveCareerStats();
   const basePoints=meleeKill&&headKill?150:headKill?115:105;
   const streakOwnerForScore=z.lastDamageOwner==='p2'&&P2?P2:P;
-  const arcadeScoreMultiplier=activeGameMode==='arcade'?(headKill?1.25:1)*(z.boss?2:1)*Math.min(1.5,1+Math.floor((streakOwnerForScore.killStreak||0)/5)*.10):1;
+  const arcadeScoreMultiplier=activeGameMode==='arcade'?(headKill?1.25:1)*(z.boss?2:1)*((streakOwnerForScore.killStreak||0)>=2?1.5:1)*Math.min(1.5,1+Math.floor((streakOwnerForScore.killStreak||0)/5)*.10)*(P.time-(streakOwnerForScore.hurtAt||0)>8?1.5:1):1;
   award(Math.round(basePoints*arcadeScoreMultiplier));
   tone(z.boss?760:headKill?1180:690,z.boss?1320:headKill?1680:920,z.boss?.22:.065,z.boss?.16:.055,z.boss?'triangle':'sine');
   const streakOwner=z.lastDamageOwner==='p2'&&P2?P2:P;
@@ -4597,7 +4597,7 @@ function triggerFlopperDive() {
   const radius=2.65+Math.min(1.0,Math.hypot(P.vx,P.vz)*.07),activeFloor=floorHeightAt(P.x,P.z);
   puff(new V3(P.x,activeFloor+.18,P.z),0xd3a15f,20,4.5);
   tone(115,42,.38,.24,'triangle'); noise(260,.28,.24);
-  zombies.slice().forEach(z=>{const d=Math.hypot(z.mesh.position.x-P.x,z.mesh.position.z-P.z);if(Math.abs(floorHeightAt(z.mesh.position.x,z.mesh.position.z)-activeFloor)<1.6&&d<radius)damage(z,70+round*7*(1-d/radius),false,55);});
+  zombies.slice().forEach(z=>{const d=Math.hypot(z.mesh.position.x-P.x,z.mesh.position.z-P.z);if(Math.abs(floorHeightAt(z.mesh.position.x,z.mesh.position.z)-activeFloor)<1.6&&d<radius)damage(z,(70+round*7*(1-d/radius))*(z.boss?.45:1),false,55);});
 }
 function grenadeWindowAt(x,z){
   const c=cell(x),r=cell(z);
@@ -4923,7 +4923,7 @@ function updateZombie(z, dt) {
   const p = z.mesh.position, w = z.window;
   if(z.boss&&z.bossArchetype==='summoner'){
     z.summonTimer=(z.summonTimer||16)-dt;
-    if(z.summonTimer<=0&&zombies.length<90){z.summonTimer=16;spawn();puff(new V3(p.x,p.y+1,p.z),0x9a78c8,12,2.1);banner('THE SUMMONER CALLS THE DEAD');}
+    if(z.summonTimer<=0&&zombies.length<90&&(round%5!==0||(bossesSpawned[round]||0)>=bossSpawnTarget(round))){z.summonTimer=16;spawn();puff(new V3(p.x,p.y+1,p.z),0x9a78c8,12,2.1);banner('THE SUMMONER CALLS THE DEAD');}
   }
   if((z.burnTime||0)>0){z.burnTime-=dt;z.burnTick=(z.burnTick||0)-dt;if(z.burnTick<=0&&z.hp>0){z.burnTick=.62;damage(z,14+round*1.5,false,0,true,'burn');}}
   if(z.hp<=0)return;
@@ -5314,7 +5314,7 @@ function update(dt) {
       if (got) collect(d.kind); else if(gotP2) withSecondPlayer(()=>collect(d.kind));
     }
   }
-  if (P.hp>0 && P.time - P.hurtAt > (P.perks.revive ? 2 : 4)) P.hp = Math.min(P.max, P.hp + (P.perks.revive ? 70 : 55) * dt);
+  if (P.hp>0 && P.time - P.hurtAt > (P.perks.revive ? 2 : 4)) P.hp = Math.min(P.max, P.hp + (P.perks.revive ? 70 : P.perks.tough ? 45 : 55) * dt);
   if (P.hp < P.max * 0.5) {
     heart -= dt;
     if (heart <= 0) { heart = 0.85; tone(70, 40, 0.15, 0.5); tone(60, 35, 0.15, 0.4, 'sine', 0.18); }
