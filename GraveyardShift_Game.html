@@ -2713,8 +2713,8 @@ for(let i=0;i<7;i++){
 box(.15,.10,1.84,gateMetal,-.02,2.82,.89,outdoorGatePivot);
 box(.15,.10,1.84,gateMetal,-.02,.15,.89,outdoorGatePivot);
 const gateLatch=box(.07,.38,.09,gateGreen,-.095,1.55,1.66,outdoorGatePivot);gateLatch.castShadow=false;gateLatch.receiveShadow=false;
-const gateHingeTop=tube(.075,.075,.25,chrome,56,2.75,7.08,outdoorGateFrame);
-const gateHingeBottom=tube(.075,.075,.25,chrome,56,.34,7.08,outdoorGateFrame);
+const gateHingeTop=tube(.075,.075,.25,gateMetal,56,2.75,7.08,outdoorGateFrame);
+const gateHingeBottom=tube(.075,.075,.25,gateMetal,56,.34,7.08,outdoorGateFrame);
 const gateSign = mountedText('CEMETERY EXIT · $750','#baff57',1.72,.20,56.16,2.98,8,Math.PI/2);
 
 // A second paid exit is placed beside the original spawn area. It swings outward
@@ -2730,7 +2730,7 @@ for(let i=0;i<7;i++)box(.075,2.45,.075,gateGreen,.89-0.78+i*.235,1.48,-.085,spaw
 box(1.84,.10,.15,gateMetal,.89,2.82,-.02,spawnExitPivot);
 box(1.84,.10,.15,gateMetal,.89,.15,-.02,spawnExitPivot);
 const spawnExitLatch=box(.09,.38,.08,gateGreen,1.62,1.55,-.095,spawnExitPivot);spawnExitLatch.castShadow=false;
-tube(.075,.075,.25,chrome,sx-.90,2.75,sz);tube(.075,.075,.25,chrome,sx-.90,.34,sz);
+tube(.075,.075,.25,gateMetal,sx-.90,2.75,sz);tube(.075,.075,.25,gateMetal,sx-.90,.34,sz);
 mountedText('TOWN EXIT · $500','#baff57',1.55,.20,sx,2.98,sz-.18,0);
 
 
