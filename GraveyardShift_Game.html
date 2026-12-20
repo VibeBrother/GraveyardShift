@@ -7347,6 +7347,44 @@ scheduleGameFrame();
   if(document.getElementById('menu')?.dataset.mode==='main')window.startMarket13Backdrop();
 })();
 
+
+/* CI-only readout and deterministic combat checks. Not exposed during normal play. */
+if (new URLSearchParams(location.search).has("e2e")) {
+  window.__graveyardE2E = Object.freeze({
+    getState: () => ({
+      playing,
+      round,
+      health: P?.hp ?? 0,
+      points: P?.points ?? 0,
+      kills: P?.kills ?? 0,
+      ammo: current()?.clip ?? 0,
+      zombieCount: zombies.filter((zombie) => zombie.hp > 0).length,
+      queuedZombies: toSpawn ?? 0,
+    }),
+    damageFirstZombie(amount = 1) {
+      const zombie = zombies.find((item) => item.hp > 0);
+      if (!zombie) return null;
+      const before = zombie.hp;
+      damage(zombie, Math.max(1, Number(amount) || 1), false);
+      return { before, after: zombie.hp };
+    },
+    finishFirstZombie() {
+      const zombie = zombies.find((item) => item.hp > 0);
+      if (!zombie) return null;
+      const pointsBefore = P.points;
+      const killsBefore = P.kills;
+      damage(zombie, zombie.hp + 1, false);
+      return {
+        pointsBefore,
+        pointsAfter: P.points,
+        killsBefore,
+        killsAfter: P.kills,
+        removed: !zombies.includes(zombie),
+      };
+    },
+  });
+}
+
 } // End THREE availability guard.
 </script>
 <!-- Enhanced v13: menu-only zombie theme, buffered bunny-hops, aligned ADS, and progressive Arcade bosses. -->
