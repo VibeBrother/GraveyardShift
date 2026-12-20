@@ -35,7 +35,7 @@ try {
     await delay(250);
   }
 
-  assert.ok(serverReady, "The local game server did not start.");
+  assert.ok(serverReady, "The local web server did not start.");
 
   browser = await chromium.launch({
     headless: true,
@@ -102,6 +102,95 @@ try {
   assert.equal(await page.locator("#menu").isVisible(), true);
   assert.equal(await page.locator("#play").isVisible(), true);
 
+  // Start a real run and verify the core round/player state.
+  await page.setViewportSize({ width: 1365, height: 900 });
+  await page.locator("#play").click();
+  await page.waitForFunction(
+    () =>
+      typeof playing !== "undefined" &&
+      playing === true &&
+      typeof round !== "undefined" &&
+      round === 1 &&
+      typeof P !== "undefined" &&
+      P.hp > 0,
+    null,
+    { timeout: 15_000 },
+  );
+
+  const initialGameState = await page.evaluate(() => ({
+    round,
+    health: P.hp,
+    points: P.points,
+    ammo: current().clip,
+    queuedZombies: toSpawn,
+  }));
+
+  assert.equal(initialGameState.round, 1, "A new run should start at round 1.");
+  assert.ok(initialGameState.health > 0, "The player should start alive.");
+  assert.ok(initialGameState.points >= 0, "Starting points should be initialized.");
+  assert.ok(initialGameState.ammo > 0, "The starting weapon should have ammunition.");
+  assert.ok(initialGameState.queuedZombies > 0, "The first wave should be queued.");
+
+  // Allow the opening break timer to finish and confirm a zombie actually spawns.
+  await page.waitForFunction(
+    () => typeof zombies !== "undefined" && zombies.some((zombie) => zombie.hp > 0),
+    null,
+    { timeout: 25_000 },
+  );
+
+  // Exercise the production damage/kill path deterministically against a live zombie.
+  const damageAndScore = await page.evaluate(() => {
+    const victim = zombies.find((zombie) => zombie.hp > 0);
+    if (!victim) throw new Error("No live zombie was available for the damage test.");
+
+    const startingHealth = victim.hp;
+    const startingPoints = P.points;
+    const startingKills = P.kills;
+
+    damage(victim, 1, false);
+    const healthAfterHit = victim.hp;
+    damage(victim, victim.hp + 1, false);
+
+    return {
+      startingHealth,
+      healthAfterHit,
+      startingPoints,
+      pointsAfterKill: P.points,
+      startingKills,
+      killsAfter: P.kills,
+      zombieRemoved: !zombies.includes(victim),
+    };
+  });
+
+  assert.ok(
+    damageAndScore.healthAfterHit < damageAndScore.startingHealth,
+    "A damage event should reduce zombie health.",
+  );
+  assert.ok(
+    damageAndScore.pointsAfterKill > damageAndScore.startingPoints,
+    "Killing a zombie should award points.",
+  );
+  assert.equal(
+    damageAndScore.killsAfter,
+    damageAndScore.startingKills + 1,
+    "Killing a zombie should increment the player's kill count.",
+  );
+  assert.equal(damageAndScore.zombieRemoved, true, "A killed zombie should leave the active wave.");
+
+  // Exercise the normal mouse firing input and verify it consumes ammunition.
+  const ammoBeforeShot = await page.evaluate(() => current().clip);
+  await page.mouse.move(680, 450);
+  await page.mouse.down();
+  try {
+    await page.waitForFunction(
+      (previousAmmo) => current().clip < previousAmmo,
+      ammoBeforeShot,
+      { timeout: 5_000 },
+    );
+  } finally {
+    await page.mouse.up();
+  }
+
   assert.deepEqual(
     pageErrors,
     [],
@@ -109,7 +198,7 @@ try {
   );
 
   console.log(
-    "Browser smoke test passed: Three.js loaded, the game menu and start controls rendered, and desktop/mobile layouts loaded without uncaught JavaScript errors.",
+    "Gameplay browser test passed: the game loaded on desktop/mobile sizes, started round 1, spawned a zombie, reduced zombie health, awarded kill points, and consumed ammo when firing without uncaught JavaScript errors.",
   );
 } finally {
   if (browser) {
