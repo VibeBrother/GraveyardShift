@@ -6092,7 +6092,7 @@ function resetForNewRun() {
     banner(`ARCADE RUN · ROUND ${round}`);
   }
   applyStartingLoadout();
-  P.reviveBuys=0;P.wispLastAttack=0;P.flopperDive=false;
+  P.reviveBuys=0;P.wispLastAttack=0;P.flopperDive=false;P.arcadeFlightFuel=6; if(P2)P2.arcadeFlightFuel=6;
   resetGrenadeInventory(P,activeGameMode);
   if(P2){P2.max=P2.hp=arcadeHealth;P2.score=0;P2.unlimitedAmmo=P.unlimitedAmmo;P2.unlimitedMoney=P.unlimitedMoney;P2.alienSemiAuto=false;resetGrenadeInventory(P2,activeGameMode);}
   P.alienCodePresses=0;P.alienCodeTimer=0;
