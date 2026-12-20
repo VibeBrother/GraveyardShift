@@ -3350,9 +3350,10 @@ function waveSpawnCount(wave){
   const survivalCount=Math.max(4,Math.ceil((5+wave*3)*diff.count));
   const configuredZombies=activeGameMode==='arcade'?Math.floor(Number(gameConfig.zombieCount)||0):0;
   const arcadeStart=Math.max(1,Math.floor(Number(gameConfig.startingRound)||5));
-  const zombieCount=activeGameMode==='arcade'&&configuredZombies>0
+  let zombieCount=activeGameMode==='arcade'&&configuredZombies>0
     ?Math.max(1,Math.min(9999,configuredZombies+Math.max(0,wave-arcadeStart)*15))
     :survivalCount;
+  if(multiplayerReady&&P2&&P2.hp>0)zombieCount=Math.min(9999,Math.ceil(zombieCount*1.5));
   return zombieCount+bossSpawnTarget(wave);
 }
 function nextRound() {
@@ -3718,7 +3719,11 @@ function move(dt) {
     P.vy -= 16 * dt;
     // Arcade flight: Space held continuously counteracts gravity and accelerates
     // upward to a controllable climb speed. Releasing Space restores normal gravity.
-    if(activeGameMode==='arcade'&&jumpHeld)P.vy=Math.min(13.5,P.vy+34*dt);
+    if(activeGameMode==='arcade'){
+      if(P.arcadeFlightFuel===undefined)P.arcadeFlightFuel=6;
+      if(jumpHeld&&P.arcadeFlightFuel>0){P.arcadeFlightFuel=Math.max(0,P.arcadeFlightFuel-dt);P.vy=Math.min(13.5,P.vy+34*dt);}
+      else P.arcadeFlightFuel=Math.min(6,P.arcadeFlightFuel+dt*(6/8));
+    }
     P.y += P.vy * dt;
   } else {
     const slide = P.slide > 0;
@@ -3882,16 +3887,21 @@ function spawn() {
   }
   const diff = DIFFICULTIES[difficulty] || DIFFICULTIES.medium;
   const baseHp = Math.min(1e9,round < 10 ? 70 + round * 60 : 670 * Math.pow(1.1, Math.min(400,round - 9)));
+  const survivalHealthBand=round<=5?1:round<=10?1.08:round<=15?1.18:round<=20?1.30:round<=25?1.45:1.45*Math.pow(1.12,Math.floor((round-25)/5));
+  const survivalSpeedBand=round<=5?1:round<=10?1.04:round<=15?1.08:round<=20?1.12:round<=25?1.16:1.16*Math.pow(1.03,Math.floor((round-25)/5));
   const hpScale = brute ? 3.2 : 1;
-  const enemyHP = boss ? bossHealthForRound(round) : baseHp * hpScale;
+  const bossArchetype=boss?['brute','summoner','juggernaut'][Math.max(0,Math.floor(round/5)-1)%3]:'';
+  const bossArchetypeHp=bossArchetype==='juggernaut'?1.35:bossArchetype==='summoner'?.90:1;
+  const coOpBossScale=multiplayerReady&&P2&&P2.hp>0?1.65:1;
+  const enemyHP = boss ? bossHealthForRound(round)*bossArchetypeHp*coOpBossScale : baseHp * hpScale * (activeGameMode==='classic'?survivalHealthBand:1);
   const speedBase = runner ? 5.05 : 1.85 + Math.min(round * 0.19, 2.0);
-  const bossSpeed = Math.min(6.25,4.35+Math.max(0,round/5-1)*.17);
+  const bossSpeed = Math.min(6.25,4.35+Math.max(0,round/5-1)*.17)*(bossArchetype==='brute'?.88:bossArchetype==='summoner'?.96:1);
   const aiRole=boss?'commander':runner?'rusher':(Math.random()<.32?'flanker':Math.random()<.48?'ambusher':'stalker');
   Object.assign(z, { window: w, state: playerOutside?'hunt':'approach', timer: 0, attack: 0, hit: 0, stun: 0, blind: 0,
-    boss, bossName: boss ? bossName : '', brute, aiRole, strikePending:false, windup:0, nextGrowl:2.5+Math.random()*4.5, nextQuirk:10+Math.random()*16, maxHp:enemyHP*diff.hp,
+    boss, bossName: boss ? bossName : '', bossArchetype, summonTimer:14+Math.random()*4, brute, aiRole, strikePending:false, windup:0, nextGrowl:2.5+Math.random()*4.5, nextQuirk:10+Math.random()*16, maxHp:enemyHP*diff.hp,
     side: Math.random() < 0.5 ? -1 : 1, flankDistance:1.3+Math.random()*2.2, surroundAngle:(spawnSequence*2.399963229728653+Math.random()*.9)%(Math.PI*2), formationRadius:boss?3.8:1.6+Math.random()*2.6, decisionTimer:.3+Math.random()*.9, commandTimer:4+Math.random()*4, enrageTimer:0,
     hp: enemyHP * diff.hp,
-    speed: (boss?bossSpeed:speedBase) * (brute ? .8 : 1) * diff.speed * (0.94 + Math.random() * 0.18) * 1.5 });
+    speed: (boss?bossSpeed:speedBase) * (brute ? .8 : 1) * (activeGameMode==='classic'?survivalSpeedBand:1) * diff.speed * (0.94 + Math.random() * 0.18) * 1.5 });
   if (boss) {
     z.mesh.scale.setScalar(round >= 20 ? 2.45 : round >= 10 ? 1.95 : 1.62);
     if(z.healthBar){const scale=z.mesh.scale.x||1;z.healthBar.scale.setScalar(1/scale);z.healthBar.position.set(0,2.25,.02);}
@@ -3980,18 +3990,20 @@ function kill(z, options = {}) {
   if(headKill){careerStats.headshots++;recordMissionEvent('headshots',1);}
   if(z.boss){careerStats.bosses++;recordMissionEvent('bosses',1);}
   careerStats.highestRound=Math.max(careerStats.highestRound||0,round||0);saveCareerStats();
-  const points=meleeKill&&headKill?150:headKill?115:105;
-  award(points);
+  const basePoints=meleeKill&&headKill?150:headKill?115:105;
+  const streakOwnerForScore=z.lastDamageOwner==='p2'&&P2?P2:P;
+  const arcadeScoreMultiplier=activeGameMode==='arcade'?(headKill?1.25:1)*(z.boss?2:1)*((streakOwnerForScore.killStreak||0)>=2?1.5:1)*Math.min(1.5,1+Math.floor((streakOwnerForScore.killStreak||0)/5)*.10)*(P.time-(streakOwnerForScore.hurtAt||0)>8?1.5:1):1;
+  award(Math.round(basePoints*arcadeScoreMultiplier));
   tone(z.boss?760:headKill?1180:690,z.boss?1320:headKill?1680:920,z.boss?.22:.065,z.boss?.16:.055,z.boss?'triangle':'sine');
   const streakOwner=z.lastDamageOwner==='p2'&&P2?P2:P;
   if(streakOwner!==P){streakOwner.kills=(streakOwner.kills||0)+1;}else P.kills++;
-  streakOwner.score=(streakOwner.score||0)+(z.boss?1000:z.brute?250:100)+(headKill?25:0);
+  streakOwner.score=(streakOwner.score||0)+Math.round(((z.boss?1000:z.brute?250:100)+(headKill?25:0))*(activeGameMode==='arcade'?arcadeScoreMultiplier:1));
   addWeaponXP(z.boss?520:z.brute?105:38);
   if (z.boss) { triggerCinematicSlowMotion(.58);bossCinematicTimer=.62;const flash=$('bossCinematicFlash');if(flash)flash.style.opacity='1';puff(new V3(z.mesh.position.x,z.mesh.position.y+1.2,z.mesh.position.z),0xbaff57,34,5);banner(`${z.bossName} DEFEATED`); award(z.kind === 'boss' ? 1600 : 500); jingle([392,523,659,784]); }
-  if (Math.random() < (P.perks.vulture ? 0.17 : 0.05)) drop(z.mesh.position);
-  else if (Math.random() < (P.perks.vulture ? 0.09 : 0.06)) drop(z.mesh.position,'trace');
+  if (Math.random() < (P.perks.vulture ? 0.13 : 0.05)) drop(z.mesh.position);
+  else if (Math.random() < (P.perks.vulture ? 0.05 : 0.06)) drop(z.mesh.position,'trace');
   // Zombies can drop any tactical type in every mode; Arcade additionally rolls donuts.
-  if (Math.random() < (P.perks.vulture ? 0.16 : 0.105)) {
+  if (Math.random() < (P.perks.vulture ? 0.12 : 0.105)) {
     const types=grenadeTypesForCurrentMode();
     const type=types[Math.floor(Math.random()*types.length)];
     dropFragGrenade(z.mesh.position,z.window||null,type);
@@ -4037,7 +4049,12 @@ function updateGiantDonutStrike(dt){
   if(strike.mesh.position.y<=1.15){
     const at=new V3(strike.x,0.35,strike.z);scene.remove(strike.mesh);disposeDonutProjectile(strike.mesh);giantDonutStrike=null;
     puff(at,0xa6ff00,92,18);tone(58,22,.95,.42,'sawtooth');noise(120,.8,.5);
-    arcadeNukeFlashTimer=1.25;$('arcadeNukeFlash').style.opacity='1';triggerNuke();
+    arcadeNukeFlashTimer=1.25;$('arcadeNukeFlash').style.opacity='1';
+    [...zombies].forEach(enemy=>{
+      if(enemy.boss){enemy.hp=Math.max(1,enemy.hp*.35);syncZombieHealthBar(enemy);enemy.stun=Math.max(enemy.stun||0,1.1);}
+      else{enemy.hp=0;enemy.lastHitHead=false;enemy.lastHitMelee=false;kill(enemy,{suppressStreak:true});}
+    });
+    banner('DONUT NUKE · BOSS SURVIVORS STAGGERED');
   }
 }
 function cancelArcadeNuke(){
@@ -4053,8 +4070,10 @@ function cancelArcadeNuke(){
   }
 }
 let donutCallTimer=0;
+let arcadeNukeCooldownTimer=0;
 function triggerArcadeNuke(){
-  if(activeGameMode!=='arcade'||!playing||giantDonutStrike)return;
+  if(activeGameMode!=='arcade'||!playing||giantDonutStrike||arcadeNukeCooldownTimer>0)return;
+  arcadeNukeCooldownTimer=45;
   donutCallTimer=1.65;
   const call=$('donutCallOverlay');if(call){call.classList.add('active');call.setAttribute('aria-hidden','false');}
   banner('DONUT NUKE CALLED IN · DROP INBOUND');
@@ -4062,6 +4081,7 @@ function triggerArcadeNuke(){
   startGiantDonutStrike();
 }
 function updateArcadeNuke(dt){
+  arcadeNukeCooldownTimer=Math.max(0,(arcadeNukeCooldownTimer||0)-dt);
   if(arcadeNukeFlashTimer>0){arcadeNukeFlashTimer=Math.max(0,arcadeNukeFlashTimer-dt);$('arcadeNukeFlash').style.opacity=String(Math.min(1,arcadeNukeFlashTimer/.48));}
   if(donutCallTimer>0){donutCallTimer=Math.max(0,donutCallTimer-dt);if(donutCallTimer===0){const call=$('donutCallOverlay');if(call){call.classList.remove('active');call.setAttribute('aria-hidden','true');}}}
 }
@@ -4087,11 +4107,12 @@ function damage(z, amount, head, reward, suppressPerkProc = false, source = 'wea
   showDamage(dealt, head);
   tone(1450, 980, 0.055, 0.075, 'square');
   if (head) { P.heads++; tone(920, 1380, .13, .20, 'sine'); tone(1380, 1660, .18, .12, 'triangle', .07); tone(1760, 1320, .22, .07, 'sine', .13); }
-  if (z.hp > 0 && !suppressPerkProc && P.perks.elemental && Math.random() < .11) {
+  if (z.hp > 0 && !suppressPerkProc && P.perks.elemental && (P.elementalProcCooldown||0)<=P.time && Math.random() < .08) {
+    P.elementalProcCooldown=P.time+1.8;
     const effect=Math.random();
     if(effect<.34){z.burnTime= Math.max(z.burnTime||0,2.4);z.burnTick=.05;z.burnOwner=P===P2?'p2':'p1';puff(new V3(z.mesh.position.x,z.mesh.position.y+1.1,z.mesh.position.z),0xe28b43,8,1.8);tone(420,180,.22,.12,'sawtooth');}
-    else if(effect<.68){z.stun=Math.max(z.stun||0,1.05);puff(new V3(z.mesh.position.x,z.mesh.position.y+1.2,z.mesh.position.z),0x8ec9db,9,1.5);tone(880,420,.18,.12,'triangle');}
-    else {const nearby=zombies.filter(other=>other!==z&&Math.abs(floorHeightAt(other.mesh.position.x,other.mesh.position.z)-floorHeightAt(z.mesh.position.x,z.mesh.position.z))<1.6&&Math.hypot(other.mesh.position.x-z.mesh.position.x,other.mesh.position.z-z.mesh.position.z)<2.8).slice(0,2);nearby.forEach(other=>damage(other,Math.max(22,amount*.24),false,0,true));puff(new V3(z.mesh.position.x,z.mesh.position.y+1.2,z.mesh.position.z),0xc5b4ec,8,1.5);tone(680,1200,.16,.12,'sine');}
+    else if(effect<.68){z.stun=Math.max(z.stun||0,.85);puff(new V3(z.mesh.position.x,z.mesh.position.y+1.2,z.mesh.position.z),0x8ec9db,9,1.5);tone(880,420,.18,.12,'triangle');}
+    else {const nearby=zombies.filter(other=>other!==z&&Math.abs(floorHeightAt(other.mesh.position.x,other.mesh.position.z)-floorHeightAt(z.mesh.position.x,z.mesh.position.z))<1.6&&Math.hypot(other.mesh.position.x-z.mesh.position.x,other.mesh.position.z-z.mesh.position.z)<2.5).slice(0,1);nearby.forEach(other=>damage(other,Math.max(22,amount*.24),false,0,true));puff(new V3(z.mesh.position.x,z.mesh.position.y+1.2,z.mesh.position.z),0xc5b4ec,8,1.5);tone(680,1200,.16,.12,'sine');}
   }
   if (z.hp > 0) return;
   kill(z);
@@ -4447,7 +4468,7 @@ function fire() {
   const w = current(), s = stat(w);
   if (!P.unlimitedAmmo && w.clip <= 0) { burst = 0; noise(5000, 0.04, 0.3); cooldown = 0.25; reload(); return; }
   if(!P.unlimitedAmmo)w.clip--;
-  cooldown = s.rate * (P.perks.rapid ? 0.75 : 1);
+  cooldown = s.rate * (P.perks.rapid ? 0.80 : 1);
   if (s.burst && burst > 1) cooldown = 0.065;
   kick = 1;
   flashTime = 0.05;
@@ -4474,7 +4495,8 @@ function fire() {
     casing.castShadow = false;
     bits.push({ mesh: casing, life: 0.6, floor: floorHeightAt(P.x,P.z)+0.02, spin:.28, v: new V3(Math.cos(P.yaw) * 2, 1.8, -Math.sin(P.yaw) * 2) });
   }
-  const spread = s.spread * (playerIsAiming() && s.pellets === 1 ? 0.25 : 1) * steady() * (1 + Math.hypot(P.vx, P.vz) * 0.06);
+  const airborneSpread=activeGameMode==='arcade'&&P.y>1.2?1.18:1;
+  const spread = s.spread * (playerIsAiming() && s.pellets === 1 ? 0.25 : 1) * steady() * airborneSpread * (1 + Math.hypot(P.vx, P.vz) * 0.06);
   if (s.orb) {
     const projectileColor=P.trace>0?0xff8233:w.up?0xff44cc:0xa6ff00;
     const radius=s.rocket?(s.launcher?5.5:7):3.5;
@@ -4575,7 +4597,7 @@ function triggerFlopperDive() {
   const radius=2.65+Math.min(1.0,Math.hypot(P.vx,P.vz)*.07),activeFloor=floorHeightAt(P.x,P.z);
   puff(new V3(P.x,activeFloor+.18,P.z),0xd3a15f,20,4.5);
   tone(115,42,.38,.24,'triangle'); noise(260,.28,.24);
-  zombies.slice().forEach(z=>{const d=Math.hypot(z.mesh.position.x-P.x,z.mesh.position.z-P.z);if(Math.abs(floorHeightAt(z.mesh.position.x,z.mesh.position.z)-activeFloor)<1.6&&d<radius)damage(z,70+round*7*(1-d/radius),false,55);});
+  zombies.slice().forEach(z=>{const d=Math.hypot(z.mesh.position.x-P.x,z.mesh.position.z-P.z);if(Math.abs(floorHeightAt(z.mesh.position.x,z.mesh.position.z)-activeFloor)<1.6&&d<radius)damage(z,(70+round*7*(1-d/radius))*(z.boss?.45:1),false,55);});
 }
 function grenadeWindowAt(x,z){
   const c=cell(x),r=cell(z);
@@ -4745,7 +4767,7 @@ function describe(n) {
     return owned>=2?`Press E: ${WEAPONS[s.weapon].name} ammo ($${Math.round(s.cost/2).toLocaleString('en-US')})`:`Press E: buy ${owned?'duplicate ':''}${WEAPONS[s.weapon].name} ($${Number(s.cost).toLocaleString('en-US')})`;
   }
   if (s.perk !== 'revive' && !power) return 'Needs power';
-  if (s.type === 'perk') { if (s.perk === 'revive' && P.reviveBuys >= 3) return 'Second Wind sold out'; return P.perks[s.perk] ? 'Already active' : `Press E: drink ${s.name} ($${Number(s.cost).toLocaleString('en-US')})`; }
+  if (s.type === 'perk') { if (s.perk === 'revive' && P.reviveBuys >= 3) return 'Second Wind sold out'; const price=s.perk==='revive'?Math.round(s.cost*Math.pow(1.65,P.reviveBuys||0)):s.cost; return P.perks[s.perk] ? 'Already active' : `Press E: drink ${s.name} (${Number(price).toLocaleString('en-US')})`; }
   const w=current(),level=Math.max(0,Math.floor(Number(w.upgradeLevel??(w.up?1:0))||0));
   if(!power)return 'Needs power';
   return `Hold E: upgrade ${WEAPONS[w.id].name} to Mk ${level+2} ($${forgeUpgradePrice().toLocaleString('en-US')})`;
@@ -4846,7 +4868,8 @@ function use() {
     if(owned>=0&&slots[1-owned]&&slots[1-owned].id===s.weapon){if(spend(s.cost/2))slots[owned].spare=stat(slots[owned]).max;}
     else if(spend(s.cost))give(s.weapon,owned>=0?1-owned:undefined);
   } else if (s.type === 'perk') {
-    if ((s.perk !== 'revive' && !power) || P.perks[s.perk] || (s.perk === 'revive' && P.reviveBuys >= 3) || !spend(s.cost)) return;
+    const reviveCost=s.perk==='revive'?Math.round(s.cost*Math.pow(1.65,P.reviveBuys||0)):s.cost;
+    if ((s.perk !== 'revive' && !power) || P.perks[s.perk] || (s.perk === 'revive' && P.reviveBuys >= 3) || !spend(reviveCost)) return;
     P.perks[s.perk] = true;
     if (s.perk === 'revive') { P.reviveBuys++; if (P.reviveBuys >= 3) { s.hidden = true; (s.visuals || []).forEach(m => m.visible = false); } }
     if (s.perk === 'tough') { P.max += 100; P.hp = P.max; }
@@ -4898,6 +4921,10 @@ function rebuildZombieSpatialGrid(){
 }
 function updateZombie(z, dt) {
   const p = z.mesh.position, w = z.window;
+  if(z.boss&&z.bossArchetype==='summoner'){
+    z.summonTimer=(z.summonTimer||16)-dt;
+    if(z.summonTimer<=0&&zombies.length<90&&(round%5!==0||(bossesSpawned[round]||0)>=bossSpawnTarget(round))){z.summonTimer=16;spawn();puff(new V3(p.x,p.y+1,p.z),0x9a78c8,12,2.1);banner('THE SUMMONER CALLS THE DEAD');}
+  }
   if((z.burnTime||0)>0){z.burnTime-=dt;z.burnTick=(z.burnTick||0)-dt;if(z.burnTick<=0&&z.hp>0){z.burnTick=.62;damage(z,14+round*1.5,false,0,true,'burn');}}
   if(z.hp<=0)return;
   if(z.healthBar){const dx=p.x-camera.position.x,dy=p.y-camera.position.y,dz=p.z-camera.position.z;let inRange=dx*dx+dy*dy+dz*dz<2304;if(multiplayerReady&&P2){const x2=p.x-camera2.position.x,y2=p.y-camera2.position.y,z2=p.z-camera2.position.z;inRange=inRange||x2*x2+y2*y2+z2*z2<2304;}z.healthBar.visible=z.hp>0&&inRange;}
@@ -4917,7 +4944,8 @@ function updateZombie(z, dt) {
     z.windup -= dt;
     if (z.windup <= 0) {
       z.strikePending = false; z.attack = 1.15;z.attackAnimTime=.62;z.attackLunge=.18;
-      const amount = (z.boss ? 68 : z.brute ? 38 : 26) * (DIFFICULTIES[difficulty] || DIFFICULTIES.medium).damage;
+      const bossAttackScale=z.boss&&z.bossArchetype==='brute'?1.18:z.boss&&z.bossArchetype==='summoner'?.88:1;
+      const amount = (z.boss ? 68 : z.brute ? 38 : 26) * bossAttackScale * (DIFFICULTIES[difficulty] || DIFFICULTIES.medium).damage;
       if (z.strikeTarget === 'p2' && multiplayerReady && P2 && P2.hp > 0) withSecondPlayer(() => hurt(amount, p.x, p.z));
       else if (z.strikeTarget !== 'p2' && P.hp > 0) hurt(amount, p.x, p.z);
     }
@@ -5286,7 +5314,7 @@ function update(dt) {
       if (got) collect(d.kind); else if(gotP2) withSecondPlayer(()=>collect(d.kind));
     }
   }
-  if (P.hp>0 && P.time - P.hurtAt > (P.perks.revive ? 2 : 4)) P.hp = Math.min(P.max, P.hp + (P.perks.revive ? 70 : 55) * dt);
+  if (P.hp>0 && P.time - P.hurtAt > (P.perks.revive ? 2 : 4)) P.hp = Math.min(P.max, P.hp + (P.perks.revive ? 70 : P.perks.tough ? 45 : 55) * dt);
   if (P.hp < P.max * 0.5) {
     heart -= dt;
     if (heart <= 0) { heart = 0.85; tone(70, 40, 0.15, 0.5); tone(60, 35, 0.15, 0.4, 'sine', 0.18); }
@@ -5572,10 +5600,10 @@ function lock() {
 // Optional systems (settings, controller support and HUD) are kept in this section.
 // Core world collision and movement helpers above are shared by every moving actor.
 const DIFFICULTIES = {
-  easy:   { hp: .78, speed: .88, damage: .68, count: .88 },
+  easy:   { hp: .80, speed: .90, damage: .70, count: .90 },
   medium: { hp: 1.00, speed: 1.00, damage: 1.00, count: 1.00 },
-  hard:   { hp: 1.28, speed: 1.12, damage: 1.28, count: 1.12 },
-  expert: { hp: 1.65, speed: 1.23, damage: 1.58, count: 1.25 }
+  hard:   { hp: 1.30, speed: 1.12, damage: 1.30, count: 1.12 },
+  expert: { hp: 1.65, speed: 1.25, damage: 1.60, count: 1.25 }
 };
 let difficulty = 'medium';
 let activeGameMode = 'classic';
@@ -6064,7 +6092,7 @@ function resetForNewRun() {
     banner(`ARCADE RUN · ROUND ${round}`);
   }
   applyStartingLoadout();
-  P.reviveBuys=0;P.wispLastAttack=0;P.flopperDive=false;
+  P.reviveBuys=0;P.wispLastAttack=0;P.flopperDive=false;P.arcadeFlightFuel=6; if(P2)P2.arcadeFlightFuel=6;
   resetGrenadeInventory(P,activeGameMode);
   if(P2){P2.max=P2.hp=arcadeHealth;P2.score=0;P2.unlimitedAmmo=P.unlimitedAmmo;P2.unlimitedMoney=P.unlimitedMoney;P2.alienSemiAuto=false;resetGrenadeInventory(P2,activeGameMode);}
   P.alienCodePresses=0;P.alienCodeTimer=0;
