@@ -7360,7 +7360,11 @@ if (new URLSearchParams(location.search).has("e2e")) {
       ammo: current()?.clip ?? 0,
       zombieCount: zombies.filter((zombie) => zombie.hp > 0).length,
       queuedZombies: toSpawn ?? 0,
+      breakTimer: breakTimer ?? 0,
+      spawnTimer: spawnTimer ?? 0,
+      usableSpawnWindows: windows.filter((window) => flow[window.inside.r] && flow[window.inside.r][window.inside.c] < 9999).length,
     }),
+    spawnZombieForTest: () => spawn(),
     damageFirstZombie(amount = 1) {
       const zombie = zombies.find((item) => item.hp > 0);
       if (!zombie) return null;
