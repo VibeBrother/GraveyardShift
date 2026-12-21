@@ -1,4 +1,4 @@
-# Graveyard Shift
+# GraveyardShift
 
 A browser-based, round-based zombie survival game.
 
